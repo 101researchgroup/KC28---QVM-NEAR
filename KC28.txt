@@ -1,0 +1,385 @@
+﻿Chapter 28
+
+QVM × NEAR
+Execution-Field Compatibility Analysis
+
+Karel Cápek
+
+Abstract
+This chapter evaluates NEAR Protocol as an execution venue within the
+Quantum Virtual Machine, defined in the Quansistor Field Computing
+stack as a multichain execution field whose acceptance boundary is
+enforced by SMRK Probe and Verifier verification. NEAR is treated as
+a substrate for producing instrumented execution claims rather than an
+authority on correctness. Computational validity is defined by operator
+semantics and established through deterministic replay, contract-bound
+traces, and independent verification across disjoint contexts.
+NEAR is relevant to the QVM execution layer due to its WebAssembly-
+oriented contract environment, account-based permissioning, and native
+asynchronous cross-contract composition in a sharded setting. These
+properties align with an execution-field model in which computation
+is decomposed into replayable steps and recomposed through explicit,
+trace-bound dependencies suitable for SMRK observation and acceptance.
+The analysis delineates strict non-dependencies required by QFC se-
+mantics. QVM correctness must not rely on NEAR-specific ordering
+guarantees, timestamps, finality narratives, or inclusion claims, and
+must interpret receipts and settlement only as publication and transport
+signals. Acceptance remains defined externally by replay primacy and
+verifier agreement, not by chain-internal state transitions.
+
+Finally, the chapter specifies a minimal interaction surface between QVM-ISA and NEAR,
+emphasizing trace minimality, explicit venue routing, and degraded execution modes under
+congestion, censorship, reorganization, or governance change. In this role, NEAR functions as a
+scalable WASM execution venue and fault-isolatable routing environment within the broader
+QVM multichain execution field.
+
+1 Chain Reality Check: What NEAR Actually Provides
+NEAR is a proof-of-stake, sharded blockchain whose application logic is deployed as smart
+contracts compiled to WebAssembly (WASM) and attached to accounts. Accounts function
+as identities and permission domains, controlled through access keys, and may optionally host
+contract code. :contentReference[oaicite:4]index=4
+NEAR’s sharded design and asynchronous cross-contract call (XCC) model provide a distinct
+execution style: cross-contract calls are independent and asynchronous, and contract-to-contract
+composition is expressed through promises and callbacks rather than synchronous invocation.
+:contentReference[oaicite:5]index=5
+From a QVM perspective, NEAR should be treated as an execution venue with the following
+
+
+
+practical characteristics:
+
+• WASM-based contract execution suitable for deterministic instrumentation under explicit
+trace constraints.
+
+• Asynchronous composition (promise-style) that maps naturally to QVM step graphs where
+dependencies are explicit and replayable.
+
+• Sharding-aware execution where locality and cross-shard messaging influence operational
+scheduling (but must not affect semantic scheduling).
+
+NEAR publicly reports low-latency block production and fast finality as a network property.
+These parameters are operationally useful for throughput and anchoring latency, but they remain
+non-authoritative for QVM truth. :contentReference[oaicite:6]index=6
+
+2 What QVM Must Not Depend On (NEAR Non-Dependencies)
+This section is normative for QVM integration. Any design that violates these constraints is
+non-compliant.
+
+2.1 No Dependence on Ordering and Timestamps
+
+QVM operator semantics must not depend on NEAR block ordering, shard ordering, or times-
+tamps. These are venue artifacts and may vary under congestion, reorg-like effects, or implemen-
+tation changes.
+Any attempt to use “NEAR time” or inclusion order as a semantic primitive constitutes venue-
+defined semantics and is forbidden.
+
+2.2 No Dependence on Inclusion Narratives
+
+NEAR receipts, transaction inclusion, and finality signals may be used as publication evidence,
+but they must not participate in the acceptance predicate.
+A QVM step is accepted only after SMRK verification (deterministic replay and agreement),
+regardless of inclusion state on NEAR.
+
+2.3 No Dependence on Cross-Contract Scheduling Side Effects
+
+NEAR cross-contract calls are asynchronous and independent in a sharded setting. Operational
+scheduling (promise resolution timing, callback ordering as observed on-chain) must not leak
+into semantics. :contentReference[oaicite:7]index=7
+If a QVM operator relies on callback timing, shard placement, or implicit ordering of independent
+calls, it is non-replayable and must be excluded under policy.
+
+2.4 No Dependence on NEAR-Specific VM Quirks
+
+QVM must not treat any NEAR runtime-specific behavior (gas dynamics, storage rent mechanics,
+receipt batching, or system-level optimizations) as semantic. These are operational constraints
+only.
+
+641
+
+
+
+2.5 Implication for QVM-ISA
+
+Therefore, QVM-ISA instructions must not encode:
+• “wait for NEAR finality” as a correctness condition,
+• NEAR timestamps or block heights as semantic inputs,
+• cross-contract “happens-before” assumptions not derivable from trace.
+
+3 What QVM Can Safely Extract from NEAR
+This section defines the properties of NEAR that are compatible with QVM, i.e., usable as part
+of the execution field without compromising replay or fault isolation.
+
+3.1 WASM Execution Venue for SMRK Probe Runs
+
+NEAR contracts are written in languages that compile to WebAssembly (e.g., Rust), enabling
+a constrained execution environment that can be instrumented to emit canonical traces. :con-
+tentReference[oaicite:8]index=8
+In the QVM architecture, NEAR is suitable as a venue that produces claims:
+
+ProbeNEAR(O, s, π) ⇒ ([s′], τ, f, c),
+
+with τ and f defined independently of NEAR inclusion artifacts.
+
+3.2 Asynchronous Composition as Explicit Step Graphs
+
+NEAR cross-contract calls are asynchronous and independent. :contentReference[oaicite:9]index=9
+This maps naturally to QVM execution graphs in which:
+
+• each call boundary corresponds to an explicit trace boundary,
+• dependencies are represented as committed references,
+• callback handling is expressed as separate, replayable steps.
+
+This enables parallel execution without cross-venue atomic coupling, consistent with QVM design
+laws.
+
+3.3 Operational Benefits Without Semantic Coupling
+
+NEAR network latency and finality characteristics may be used to improve:
+• throughput of claim production,
+• latency of publication of commitments,
+• responsiveness of iterative Probe execution.
+
+These benefits are treated as performance characteristics, not correctness inputs.
+
+642
+
+
+
+4 Role Mapping: NEAR Inside the QVM Field
+NEAR may serve the following QVM roles:
+
+• Execution Venue: primary role for Probe runs and operator workloads.
+• Publication Channel: optional role for publishing step commitments and receipts,
+
+redundantly and non-exclusively.
+• Asynchronous Composition Substrate: operationally convenient host for step graphs
+
+expressed through promise/callback patterns.
+
+NEAR should not be assigned the following roles:
+
+• Truth Oracle: forbidden; truth is established by SMRK replay.
+• Global Scheduler: forbidden; operational scheduling must not define semantics.
+
+NEAR’s role must remain replaceable by alternative WASM-friendly venues without semantic
+drift.
+
+5 Failure Containment: NEAR Failure Does Not Halt QVM
+This section defines how QVM continues under NEAR-specific failure modes.
+
+5.1 Congestion and Fee Spikes
+
+If NEAR becomes congested or economically expensive, routing policy deweights NEAR for
+execution. Claims may be produced on alternative venues while verification continues. Acceptance
+is unaffected because it depends on replay.
+
+5.2 Censorship and Selective Inclusion
+
+If NEAR selectively delays or excludes commitments, the QVM uses redundant publication paths.
+NEAR receipts are not required for acceptance.
+
+5.3 Governance Shocks and Runtime Upgrades
+
+If NEAR introduces protocol upgrades or runtime changes, QVM treats this as a venue volatility
+event. Policy may pin NEAR usage to specific operator classes or exclude NEAR temporarily.
+Already accepted steps remain accepted.
+
+5.4 Asynchronous Call Complexity
+
+Asynchronous XCC patterns introduce security and correctness risks if callbacks are not handled
+deterministically. Therefore, QVM policies must require that every asynchronous boundary
+be represented as an explicit trace boundary and that all callback results be committed and
+replayable. :contentReference[oaicite:10]index=10
+
+643
+
+
+
+6 QVM-ISA Interaction Surface with NEAR (Prototype View)
+This section defines a minimal, non-brittle interaction surface between QVM-ISA and NEAR.
+
+6.1 Permitted Instruction Classes
+A NEAR integration should support only:
+
+• execution of operator steps in a WASM context under SMRK instrumentation,
+• emission of canonical traces and trace commitments,
+• packaging of claim objects for verifier distribution,
+• optional redundant publication of commitments and receipts.
+
+6.2 Forbidden Instruction Classes
+A NEAR integration must not include:
+
+• instructions that treat NEAR finality as correctness,
+• instructions that use NEAR time or ordering as semantic inputs,
+• instructions that assume synchronous cross-contract composition.
+
+6.3 Asynchronous Composition Rule
+If a QVM operator uses NEAR cross-contract calls, then:
+
+• each promise/callback edge is a separate QVM step,
+• the output of each edge is committed and referenced by the next step,
+• replay reconstructs the same edge graph from trace and commitments alone.
+
+7 Verdict
+NEAR is a strong fit for the QVM as an execution venue, provided that QVM semantics remain
+operator-defined and acceptance remains SMRK-verified.
+NEAR contributes:
+
+• a WASM-friendly execution environment suitable for instrumented Probe runs,
+• an asynchronous composition model that aligns with explicit step graphs,
+• operational performance benefits for claim throughput and publication latency.
+
+NEAR must not be used as:
+
+• a truth oracle,
+• a semantic scheduler,
+• a source of semantic time or ordering.
+
+644
+
+
+
+Under these constraints, NEAR can be integrated as a replaceable execution venue within the
+QVM multichain execution field.
+
+645
+
+
+
+Appendix A
+
+NEAR → QVM Step Graph Patterns
+This appendix provides concrete patterns for mapping NEAR asynchronous execution (cross-
+contract calls, promises, and callbacks) into QVM step graphs that remain deterministically
+replayable under SMRK verification.
+The guiding rule is:
+
+Every asynchronous boundary on NEAR must correspond to an explicit QVM step
+boundary, with all inter-step dependencies represented as committed references.
+
+A.1 Notation
+We use the following notation:
+
+• Ok : QVM operator identity (versioned).
+• [sk] : commitment to state (pre-state or post-state).
+• τk : canonical trace for step k.
+• TraceIDk = H(τk).
+• StepIDk = H(OperatorIDk ∥ PolicyID ∥ [sk−1] ∥ noncek).
+• ⇒ : produces output commitments and artifacts.
+
+A QVM step is:
+Stepk := (Ok, [sk−1], π, ν) ⇒ ([sk], τk, fk, ck).
+
+A.2 Pattern 1: Single Contract Call (Atomic Step)
+NEAR form: a single method call to a contract, no cross-contract calls.
+QVM mapping: one step, one trace, one output commitment.
+
+Step1 : (O1, [s0], π, νNEAR) ⇒ ([s1], τ1, f1, c1).
+
+Trace requirements:
+• operator version pinned,
+• canonical input encoding pinned,
+• any nondeterminism eliminator explicitly committed (seed) if used.
+
+A.3 Pattern 2: Promise + Callback (Two-Step Edge)
+NEAR form: contract A calls contract B asynchronously and schedules a callback on A
+(promise resolution pattern).
+QVM mapping: two explicit steps with a committed edge.
+
+646
+
+
+
+1. Call Step (emit call intent and bind call parameters):
+Step1 : (Ocall, [s0], π, νNEAR) ⇒ ([s1], τ1, f1, c1).
+
+The output [s1] must include a commitment to:
+• target contract identifier,
+• method identifier,
+• canonical call arguments,
+• a call-intent identifier CallID bound by commitment.
+
+2. Callback Step (consume committed call result):
+Step2 : (Ocallback, [s1], π, νNEAR) ⇒ ([s2], τ2, f2, c2).
+
+The callback step may proceed only if the call result is available and bound to CallID by
+commitment.
+
+Replay rule: the edge Step1 → Step2 must be reconstructible from τ1 and τ2 alone, without
+dependence on NEAR receipt timing or ordering.
+
+A.4 Pattern 3: Fan-Out (Parallel Calls) + Join (Barrier)
+NEAR form: contract A issues multiple asynchronous calls to {B1, . . . , Bn} and later joins
+results in a callback.
+QVM mapping: explicit fan-out steps, then an explicit join step.
+
+• Fan-out steps (parallelizable):
+Stepi : (Ocall,i, [s0], π, νNEAR) ⇒ ([si], τi, fi, ci), i = 1, . . . , n.
+
+Each [si] commits to a distinct CallIDi.
+• Join step (barrier / reduction):
+
+Stepjoin : (Ojoin, [sjoin_in], π, νNEAR) ⇒ ([sjoin_out], τjoin, fjoin, cjoin).
+
+Join input commitment: [sjoin_in] must be a canonical commitment over the set of {CallIDi}
+and their results.
+Canonical ordering constraint: the join operator must define a stable ordering of inputs
+(e.g., lexicographic by CallID) to prevent ordering-induced divergence.
+
+A.5 Pattern 4: Retries and Timeouts (Policy, Not Semantics)
+NEAR form: retry a failed call, or proceed after timeout.
+QVM rule: retries and timeouts are policy-level operational behavior, not semantic inputs.
+
+• A retry must produce a new CallID and therefore a new step edge.
+• A timeout must be represented as an explicit operator outcome with a committed reason
+
+code, not as implicit dependence on NEAR time.
+
+Policy constraint: a policy may cap retry counts or define acceptable timeout handling, but
+must not introduce venue timestamp semantics.
+
+647
+
+
+
+A.6 Pattern 5: Receipt-Based Evidence (Publication Only)
+NEAR form: use receipts / transaction IDs as evidence of execution.
+QVM mapping: receipts are permitted only as publication metadata.
+
+• Receipts may be included in ck as optional references.
+• Receipts must never participate in the replay acceptance predicate.
+• Loss of receipts must not invalidate acceptance if trace and commitments remain available.
+
+A.7 Pattern 6: Deterministic Callback Semantics (No Hidden State)
+Risk: callbacks may depend on implicit NEAR environment state (e.g., signer, predecessor,
+attached deposit, gas remaining, internal storage side effects).
+QVM rule: any environment-dependent input required for correctness must be explicitly
+captured in the trace as a committed parameter, or excluded.
+
+• If an operator requires environment fields, they must be bound in τk.
+• If they cannot be bound deterministically, the operator is non-admissible.
+
+A.8 Minimal Step Graph Templates
+The following templates are recommended as canonical QVM graph shapes for NEAR:
+
+1. Line:
+Step1 → Step2 → · · · → Stepm
+
+2. Fork-Join:
+Step0 → {Step1, . . . ,Stepn} → Stepjoin
+
+3. Map-Reduce:
+{Stepmap,i}ni=1 → Stepreduce
+
+All templates require canonical ordering at joins, and all edges must be committed.
+
+A.9 Normative Appendix Requirements
+1. Every NEAR async boundary must map to an explicit QVM step boundary.
+2. Every inter-step dependency must be represented as a commitment reference.
+3. Join and reduction steps must define canonical input ordering.
+4. Retries and timeouts must be policy-defined and explicit; no NEAR time semantics are
+
+allowed.
+5. Receipts may be stored as metadata but must not affect acceptance.
+
+648
